@@ -24,11 +24,13 @@
 
 ### Arch-based
 
-> 请注意，QCEF已被unlist。过程要复杂一些。
+> > 请注意，QCEF已被unlist。过程要复杂一些。
 
-首先```git clone https://aur.archlinux.org/qcef```，再往cmake那行加```-DCMAKE_POLICY_VERSION_MINIMUM=3.5```参数，```makepkg -i```即可安装QCEF。
+> 首先```git clone https://aur.archlinux.org/qcef```，再往cmake那行加```-DCMAKE_POLICY_VERSION_MINIMUM=3.5```参数，```makepkg -i```即可安装QCEF。
 
-> 别问为什么我不去提交。详见 https://tuskede0.top/revive-netease-cloud-music-deepin 。
+> > 别问为什么我不去提交。详见 https://tuskede0.top/revive-netease-cloud-music-deepin 。
+
+> 现在不需要了。详见 https://zhuanlan.zhihu.com/p/2120170254559199930 评论区。
 
 然后从AUR helper安装```netease-cloud-music-deepin-patched```。
 
@@ -84,6 +86,8 @@ install -Dm644 pkgroot/usr/share/doc/netease-cloud-music/copyright \
 ```
 
 是的，就是手动把PKGBUILD里面的命令复制下来，然后改一下，扔终端里跑。当然，你可以把这些复制下来，在这个仓库目录下新建一个脚本并贴过去，然后运行这个脚本（例如，```bash 1.sh```）。
+
+> 现在的PKGBUILD里加入了QCEF的构建流程。个人仍然推荐使用system-wide QCEF，毕竟，说不定有什么妙妙软件（不是华为的）会用到它呢。
 
 之后，使用root权限把pkg文件夹里的东西拷进根目录即可。
 
