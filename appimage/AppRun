@@ -1,0 +1,38 @@
+#!/bin/sh
+# AppImage entry point for the patched NetEase Cloud Music 1.2.0.3 client.
+#
+# The AppDir carries the application, QCEF/CEF, Qt5, VLC and the rest of the
+# userspace dependencies under usr/lib.  glibc, the graphics drivers and the
+# audio-server client stack stay on the host (normal AppImage practice).
+set -eu
+
+HERE=$(dirname -- "$(readlink -f -- "$0")")
+APPDIR=${APPDIR:-$HERE}
+export APPDIR
+
+APP_DIR="$APPDIR/usr/opt/netease/netease-cloud-music"
+LIB_DIR="$APPDIR/usr/lib"
+
+# QCEF finds libcef.so and the CEF resources relative to this directory.
+export QCEF_INSTALL_PATH="$APP_DIR/lib/qcef"
+
+# Use only the bundled Qt plugins.  QCEF is X11-only; on Wayland desktops the
+# xcb platform plugin talks to XWayland.  The default can still be overridden.
+export QT_PLUGIN_PATH="$APPDIR/usr/lib/qt/plugins"
+export QT_QPA_PLATFORM_PLUGIN_PATH="$APPDIR/usr/lib/qt/plugins/platforms"
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
+
+# VLC loads its plugins and Lua scripts from these paths at runtime.
+export VLC_PLUGIN_PATH="$APPDIR/usr/lib/vlc/plugins"
+export VLC_DATA_PATH="$APPDIR/usr/share/vlc"
+
+# Bundled libraries take precedence.  libnetease-patch.so strips LD_LIBRARY_PATH
+# and LD_PRELOAD from helpers the app execs (xdg-open etc.), so those helpers
+# keep using the host's libraries and Qt.
+export LD_LIBRARY_PATH="$LIB_DIR:$APP_DIR/lib:$APP_DIR/lib/qcef${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+# qcef 1.1.8 needs the old wchar_t ostream operator; libnetease-patch.so fixes
+# VLC/TagLib and FLAC handling.  Both have to be preloaded into the client.
+export LD_PRELOAD="$APP_DIR/libnetease-ostream-compat.so:$APP_DIR/libnetease-patch.so${LD_PRELOAD:+:$LD_PRELOAD}"
+
+exec "$APP_DIR/netease-cloud-music" "$@"
