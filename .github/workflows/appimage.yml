@@ -1,0 +1,72 @@
+name: AppImage (Debian 13)
+
+"on":
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appimage-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build AppImage on Debian 13
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Build in a Debian 13 container so the bundled Qt/VLC/GTK libraries
+      # impose a glibc floor matching Debian 13.  The workflow installs the
+      # build prerequisites explicitly; appimage/build-appimage.sh itself
+      # never uses a package manager and reports missing commands instead.
+      - name: Build AppImage in a Debian 13 container
+        run: |
+          set -euo pipefail
+          # Create out/ as the runner user.  Files written into it by root in
+          # the container stay readable, while the later checksum step can
+          # still write SHA256SUMS here.
+          mkdir -p out
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/src" \
+            --workdir /src \
+            debian:13 bash -c '
+              set -euo pipefail
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends \
+                build-essential cmake pkg-config python3 patch curl ca-certificates \
+                file gzip tar \
+                qtbase5-dev qtbase5-private-dev qtdeclarative5-dev \
+                libqt5webchannel5-dev libqt5x11extras5-dev libqt5svg5-dev \
+                libqt5sql5-sqlite \
+                libvlc-dev libvlccore-dev vlc vlc-plugin-base \
+                libgtk2.0-0t64 libnss3 libnspr4 libpulse0 libxss1 libxtst6 \
+                libx11-dev libasound2t64
+              bash appimage/build-appimage.sh
+            '
+
+      - name: Inspect built AppImage
+        run: |
+          set -euo pipefail
+          ls -lh out/*.AppImage
+          (cd out && sha256sum *.AppImage | tee SHA256SUMS)
+          appimage=$(find out -maxdepth 1 -name '*.AppImage' -print -quit)
+          test -n "$appimage"
+          "$(realpath "$appimage")" --appimage-offset
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: netease-cloud-music-patched-appimage
+          path: |
+            out/*.AppImage
+            out/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
